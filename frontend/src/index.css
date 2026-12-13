@@ -1,0 +1,83 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: #F8F9FA;
+    color: #0F172A;
+    font-family: 'Inter', 'Noto Sans Kannada', system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+  }
+}
+
+/* Physical Indian Ledger Notebook styling */
+.ledger-paper {
+  background-color: #FFFFFF;
+  background-image: linear-gradient(to bottom, transparent 39px, #F1F5F9 40px);
+  background-size: 100% 40px;
+}
+
+.ledger-margin-line {
+  border-left: 2px solid #FCA5A5;
+  box-shadow: -4px 0 0 0 #FFFFFF, -5px 0 0 0 #FECACA;
+}
+
+/* Smooth custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #F1F5F9;
+}
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 9999px;
+}
+
+/* Talking animation for Digital Munim portrait */
+@keyframes munimTalkMotion {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  25% {
+    transform: translateY(-2px) scale(1.012);
+  }
+  50% {
+    transform: translateY(0px) scale(1.005);
+  }
+  75% {
+    transform: translateY(-1.5px) scale(1.014);
+  }
+}
+
+.animate-munim-talk {
+  animation: munimTalkMotion 1.1s ease-in-out infinite;
+}
+
+@keyframes eqBar {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.animate-eq-1 { animation: eqBar 0.55s ease-in-out infinite; }
+.animate-eq-2 { animation: eqBar 0.45s ease-in-out 0.1s infinite; }
+.animate-eq-3 { animation: eqBar 0.65s ease-in-out 0.2s infinite; }
+.animate-eq-4 { animation: eqBar 0.50s ease-in-out 0.15s infinite; }
+
+/* Safe mobile bottom spacing */
+@media (max-width: 1023px) {
+  .mobile-bottom-safe {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
