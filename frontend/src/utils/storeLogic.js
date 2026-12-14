@@ -1,4 +1,10 @@
 import { createInitialShopState } from '../data/seedData.js';
+import {
+  matchTrainedIntent,
+  buildAnswerForIntent,
+  buildCustomerDetailsReply,
+  buildItemDetailsReply,
+} from './munimBrain.js';
 
 export const STORAGE_KEY = 'retailiq_digital_munim_v2';
 export const ALIAS_STORAGE_KEY = 'retailiq_learned_aliases_v1';
@@ -556,9 +562,11 @@ function extractAddProductCommand(normalized, lower) {
   const matchEn = normalized.match(
     /(?:create|add)\s+(?:a\s+|new\s+)?(?:item|product|stock\s+item)\s+(?:named\s+|called\s+)?(.+)$/i
   );
-  const matchKn = normalized.match(
-    /(?:ಹೊಸ\s+)?(?:ವಸ್ತು|ಸಾಮಾನು)\s+(.+?)(?:\s+(?:ಸೇರಿಸು|ಸೇರಿಸಿ))?$/
-  );
+  const matchKn =
+    /(ಸೇರಿಸು|ಸೇರಿಸಿ|ಹೊಸ\s+(?:ವಸ್ತು|ಸಾಮಾನು))/.test(normalized) &&
+    !/(ಯಾವ|ಎಷ್ಟು|ಖಾಲಿ)/.test(normalized)
+      ? normalized.match(/(?:ಹೊಸ\s+)?(?:ವಸ್ತು|ಸಾಮಾನು)\s+(.+?)(?:\s+(?:ಸೇರಿಸು|ಸೇರಿಸಿ))?$/)
+      : null;
   if (!matchEn && !matchKn) return null;
 
   const body = (matchEn ? matchEn[1] : matchKn[1]).trim();
@@ -713,11 +721,14 @@ export function processMunimInput(rawText, state, metrics, lang, learnedAliases 
     return updateProdCmd;
   }
 
-  // 0f. Full settlement of a customer's Khata ("settle Chandrakala due", "Ramesh paid full")
+  // 0f. Full settlement / removal of a customer's credit ("settle Chandrakala due", "remove Anirudh credit", "Ramesh paid full")
   if (
     matchedCustomer &&
-    (/\b(settle|clear|full|all)\b/i.test(lower) || /(ಪೂರ್ತಿ|ಚುಕ್ತಾ|ಎಲ್ಲಾ)/.test(normalized)) &&
-    (/\b(paid|payment|settle|clear|khata|katha|due)\b/i.test(lower) || /(ಪಾವತಿ|ಚುಕ್ತಾ|ಖಾತಾ|ಬಾಕಿ)/.test(normalized))
+    nums.length === 0 &&
+    (/\b(settle|clear|remove|delete|wipe|repaid|paid|full|all)\b/i.test(lower) ||
+      /(ಪೂರ್ತಿ|ಚುಕ್ತಾ|ತೆಗೆದುಹಾಕು|ತೆಗೆದುಹಾಕಿ|ಎಲ್ಲಾ|ವಾಪಸ್)/.test(normalized)) &&
+    (/\b(paid|repaid|payment|settle|clear|remove|khata|katha|credit|udhaar|due|balance)\b/i.test(lower) ||
+      /(ಪಾವತಿ|ಚುಕ್ತಾ|ಖಾತಾ|ಬಾಕಿ|ಉಧಾರ)/.test(normalized))
   ) {
     if (matchedCustomer.due <= 0) {
       return {
@@ -737,130 +748,67 @@ export function processMunimInput(rawText, state, metrics, lang, learnedAliases 
         qty: 1,
         amount: matchedCustomer.due,
         customerId: matchedCustomer.id,
-        note: 'Full settlement',
+        note: 'Credit cleared / repaid in full',
       },
       matchedItem: null,
       targetCustomer: matchedCustomer,
     };
   }
 
-  const isQuestion =
+  const isExplicitQuestion =
     original.includes('?') ||
-    /(\bhow\b|\bwhat\b|\bwhich\b|\bwho\b|\bmuch\b|\bmany\b|\bprice\b|\brate\b|\bcost\b|\bmargin\b|\bstock\b|\bleft\b|\bbalance\b|\bowe\b|\bdue\b|\btell\b|\bcheck\b|\bshow\b|\bexplain\b|\blist\b)/i.test(lower) ||
-    /(ಎಷ್ಟು|ಯಾವ|ಯಾರು|ಬೆಲೆ|ರೇಟ್|ಸ್ಟಾಕ್|ಉಳಿದಿದೆ|ಬಾಕಿ|ಲಾಭ|ಹೇಳಿ|ತೋರಿಸಿ|ಯಾಕೆ|ಏನು|yeshtu|eshtu|yavudu|bele|yaru|baki)/.test(lower);
+    /\b(give me|tell me|show me|list|details|detail|breakdown|report|summary|debrief|explain|check|how much|how many|what is|what are|what was|what should|which|who|whom|whose|when|do we have|is there|any)\b/i.test(
+      lower
+    ) ||
+    /(ಎಷ್ಟು|ಎಷ್ಟಿದೆ|ಯಾವ|ಯಾರು|ಯಾರ|ಯಾವುದು|ವಿವರ|ಕೊಡಿ|ಹೇಳಿ|ತೋರಿಸಿ|ಯಾಕೆ|ಏನು|ಇದೆಯಾ|ಹೇಗಿದೆ|ಹೇಗಿತ್ತು|yeshtu|eshtu|yavudu|bele|yaru|baki)/.test(
+      lower
+    );
 
-  const hasTransactionVerb =
-    /(\bsold\b|\bsell\b|\bsale\b|\bbought\b|\bpaid\b|\bpayment\b|\bcredit\b|\budhaar\b|\breceived\b|\badd\b|\brecord\b|\bstock in\b|\bgive\b|\bgave\b)/i.test(lower) ||
-    /(ಮಾರಾಟ|ತಗೊಂಡ್ರು|ಕೊಟ್ಟರು|ಪಾವತಿ|ಉಧಾರ|ಬರೆದುಕೋ|ಹಾಕು|ಸೇರಿಸು|ಬಂದಿದೆ)/.test(lower);
+  // Explicit transaction intent: only true for recording actions (never triggered by "give me...")
+  const hasExplicitAction =
+    !isExplicitQuestion &&
+    (/\b(sold|sell|bought|purchased|stock in|restock|paid|repaid|repay|payment|received|remove|deduct|reduce|returned|credit|udhaar|record|add entry)\b/i.test(
+      lower
+    ) ||
+      /\bgive\b(?!\s+me\b)/i.test(lower) ||
+      /(ಮಾರಾಟ|ತಗೊಂಡ್ರು|ಕೊಟ್ಟರು|ಪಾವತಿ|ಉಧಾರ|ಬರೆದುಕೋ|ಹಾಕು|ಸೇರಿಸು|ಬಂದಿದೆ|ತೆಗೆದುಹಾಕು|ಕಡಿಮೆ ಮಾಡು|ವಾಪಸ್)/.test(
+        normalized
+      ));
 
-  // 1. Conversational Q&A
-  if ((isQuestion || nums.length === 0) && !hasTransactionVerb) {
+  // 1. Conversational Q&A (Trained Bilingual Dataset + Entity Lookup)
+  if (isExplicitQuestion || (nums.length === 0 && !hasExplicitAction)) {
     if (matchedCustomer) {
-      const c = matchedCustomer;
-      const reply =
-        lang === 'kn'
-          ? `${c.nameKn} ಅವರ ಖಾತಾ ಬಾಕಿ ${speakableRupees(c.due)} ರೂಪಾಯಿ ಇದೆ. ಫೋನ್ ನಂಬರ್ ${c.phone}. ಕೊನೆಯ ಪಾವತಿ ${c.lastPaidDaysAgo === 0 ? 'ಇಂದೇ' : `${c.lastPaidDaysAgo} ದಿನಗಳ ಹಿಂದೆ`} ಆಗಿದೆ.`
-          : `${c.name} currently owes ${formatINR(c.due)} on Khata. Phone is ${c.phone}${c.upiId ? `, UPI ${c.upiId}` : ''}, and last payment was ${c.lastPaidDaysAgo === 0 ? 'today' : `${c.lastPaidDaysAgo} days ago`}.`;
-      return { kind: 'answer', highlightCard: 'khata', reply };
+      return {
+        kind: 'answer',
+        highlightCard: 'khata',
+        reply: buildCustomerDetailsReply(matchedCustomer, lang),
+      };
     }
 
     if (matchedItem) {
-      const marginPct = getItemMarginPct(matchedItem);
-      const status = getItemStatus(matchedItem);
-      const statusEn = status === 'urgent' ? 'Urgent restock needed' : status === 'low' ? 'Running low' : 'Healthy stock';
-      const statusKn = status === 'urgent' ? 'ತಕ್ಷಣ ತರಿಸಬೇಕು' : status === 'low' ? 'ಕಡಿಮೆಯಾಗುತ್ತಿದೆ' : 'ಸ್ಟಾಕ್ ಚೆನ್ನಾಗಿದೆ';
-
-      const reply =
-        lang === 'kn'
-          ? `${matchedItem.nameKn} ಸ್ಟಾಕ್ ಈಗ ${matchedItem.qty} ${matchedItem.unitKn} ಇದೆ (ಗುರಿ ${matchedItem.target} ${matchedItem.unitKn}, ${statusKn}). ಖರೀದಿ ಬೆಲೆ ${matchedItem.buyPrice} ರೂಪಾಯಿ, ಮಾರಾಟ ಬೆಲೆ ${matchedItem.sellPrice} ರೂಪಾಯಿ, ಮಾರ್ಜಿನ್ ಶೇಕಡಾ ${marginPct}.`
-          : `${matchedItem.nameEn} has ${matchedItem.qty} ${matchedItem.unitEn} in stock (target ${matchedItem.target} ${matchedItem.unitEn}, ${statusEn}). Buy price is ₹${matchedItem.buyPrice}, sell price is ₹${matchedItem.sellPrice}, which is a ${marginPct}% margin.`;
-      return { kind: 'answer', highlightCard: 'stock', reply };
-    }
-
-    if (
-      lower.includes('khata') ||
-      lower.includes('katha') ||
-      lower.includes('due') ||
-      lower.includes('owe') ||
-      lower.includes('baki') ||
-      lower.includes('ಬಾಕಿ') ||
-      lower.includes('ಖಾತಾ') ||
-      lower.includes('ಉಧಾರ')
-    ) {
-      return { kind: 'query', target: 'khata' };
-    }
-
-    if (
-      lower.includes('low') ||
-      lower.includes('stock') ||
-      lower.includes('restock') ||
-      lower.includes('out of stock') ||
-      lower.includes('order') ||
-      lower.includes('buy') ||
-      lower.includes('ಕಡಿಮೆ') ||
-      lower.includes('ದಾಸ್ತಾನು') ||
-      lower.includes('ಖಾಲಿ') ||
-      lower.includes('ತರಿಸಬೇಕು') ||
-      lower.includes('ಸಾಮಾನು')
-    ) {
-      return { kind: 'query', target: 'stock' };
-    }
-
-    if (
-      lower.includes('profit') ||
-      lower.includes('margin') ||
-      lower.includes('earn') ||
-      lower.includes('ಲಾಭ') ||
-      lower.includes('ಮಾರ್ಜಿನ್')
-    ) {
-      return { kind: 'query', target: 'profit' };
-    }
-
-    if (
-      lower.includes('sale') ||
-      lower.includes('cash') ||
-      lower.includes('upi') ||
-      lower.includes('ಮಾರಾಟ') ||
-      lower.includes('ವ್ಯಾಪಾರ') ||
-      lower.includes('ನಗದು') ||
-      lower.includes('ಯುಪಿಐ')
-    ) {
-      return { kind: 'query', target: 'sales' };
-    }
-
-    if (
-      lower.includes('summary') ||
-      lower.includes('debrief') ||
-      lower.includes('day') ||
-      lower.includes('explain') ||
-      lower.includes('ಸಾರಾಂಶ') ||
-      lower.includes('ವಿವರಿಸಿ') ||
-      lower.includes('ದಿನದ')
-    ) {
-      return { kind: 'query', target: 'debrief' };
-    }
-
-    if (lower.includes('hello') || lower.includes('hi') || lower.includes('namaskara') || lower.includes('ನಮಸ್ಕಾರ') || lower.includes('help')) {
       return {
         kind: 'answer',
-        highlightCard: null,
-        reply:
-          lang === 'kn'
-            ? 'ನಮಸ್ಕಾರ! ನಾನು ನಿಮ್ಮ ಅಂಗಡಿ ಲೆಕ್ಕಾಚಾರಕ್ಕೆ ಸಹಾಯ ಮಾಡುತ್ತೇನೆ. "ಅನಿರುದ್ಧ್ ಹೊಸ ಗ್ರಾಹಕ ಸೇರಿಸು", "ಟೊಮೇಟೊ ಎಷ್ಟಿದೆ?", ಅಥವಾ "2 ಕೆಜಿ ಈರುಳ್ಳಿ ನಗದು" ಎಂದು ಕೇಳಿ.'
-            : 'Namaskara! Say things like "Create customer Anirudh", "Anirudh khata 150", "How much Tomato left?", or "2 kg onion cash".',
+        highlightCard: 'stock',
+        reply: buildItemDetailsReply(matchedItem, lang),
+      };
+    }
+
+    const trainedMatch = matchTrainedIntent(normalized, lower);
+    if (trainedMatch) {
+      return {
+        kind: 'answer',
+        highlightCard: trainedMatch.highlightCard,
+        intent: trainedMatch.intent,
+        reply: buildAnswerForIntent(trainedMatch.intent, state, metrics, lang),
       };
     }
   }
 
-  // 2. Transaction Parsing (Cash sale, UPI sale, Khata credit, Khata payment, Stock in)
+  // 2. Transaction Parsing (Cash sale, UPI sale, Khata credit, Khata payment / credit removal, Stock in)
   let mode = 'cash_sale';
   if (
-    lower.includes('paid') ||
-    lower.includes('payment') ||
-    lower.includes('received') ||
-    lower.includes('ಪಾವತಿ') ||
-    lower.includes('ಕೊಟ್ಟರು') ||
-    lower.includes('ಜಮಾ')
+    /\b(paid|repaid|repay|payment|received|remove|deduct|reduce|return|returned|minus|clear)\b/i.test(lower) ||
+    /(ಪಾವತಿ|ಕೊಟ್ಟರು|ಜಮಾ|ವಾಪಸ್|ತೆಗೆದುಹಾಕು|ತೆಗೆದುಹಾಕಿ|ಕಡಿಮೆ ಮಾಡು|ಕಡಿಮೆ ಮಾಡಿ)/.test(normalized)
   ) {
     mode = 'khata_payment';
   } else if (
@@ -924,13 +872,13 @@ export function processMunimInput(rawText, state, metrics, lang, learnedAliases 
     };
   }
 
-  // If this is a Khata credit for an unseen customer name (e.g. "Anirudh khata 150"),
+  // If this is a Khata credit/payment for an unseen customer name (e.g. "Anirudh khata 150"),
   // extract the new name instead of silently attributing it to Chandrakala!
   let newCustomerName = null;
   if ((mode === 'khata_credit' || mode === 'khata_payment') && !matchedCustomer) {
     let stripped = normalized
-      .replace(/\b(give|gave|add|record|put|credit|udhaar|khata|katha|kata|paid|payment|received|to|for|from|rs|rupees|rupee|in|on)\b/gi, ' ')
-      .replace(/(ಕೊಟ್ಟರು|ಪಾವತಿ|ಉಧಾರ|ಖಾತಾ|ಬಾಕಿ|ರೂಪಾಯಿ|ಸೇರಿಸು|ಬರೆದುಕೋ)/g, ' ');
+      .replace(/\b(give|gave|add|record|put|credit|udhaar|khata|katha|kata|paid|repaid|repay|payment|received|remove|deduct|reduce|returned|to|for|from|by|rs|rupees|rupee|in|on)\b/gi, ' ')
+      .replace(/(ಕೊಟ್ಟರು|ಪಾವತಿ|ಉಧಾರ|ಖಾತಾ|ಬಾಕಿ|ರೂಪಾಯಿ|ಸೇರಿಸು|ಬರೆದುಕೋ|ತೆಗೆದುಹಾಕು|ಕಡಿಮೆ ಮಾಡು|ವಾಪಸ್)/g, ' ');
     if (matchedItem) {
       for (const a of [matchedItem.nameEn, matchedItem.nameKn, ...(matchedItem.aliases || [])]) {
         if (a) stripped = stripped.replace(new RegExp(a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), ' ');

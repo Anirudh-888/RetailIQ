@@ -162,10 +162,11 @@ export default function App() {
           : `Recorded. ${formatINR(tx.amount)} Khata credit for ${custLabel}. Total Khata due is now ${formatINR(nextMetrics.totalKhataDue)}.`;
       speakWithHighlight(confirmMsg, 'khata');
     } else if (tx.mode === 'khata_payment') {
+      const remainingDue = cust ? Math.round(cust.due) : 0;
       confirmMsg =
         lang === 'kn'
-          ? `ಖಾತಾ ಪಾವತಿ ಜಮಾ ಆಗಿದೆ. ${custLabel} ಅವರಿಂದ ${Math.round(tx.amount)} ರೂಪಾಯಿ ಸ್ವೀಕರಿಸಲಾಗಿದೆ.`
-          : `Payment recorded. ${formatINR(tx.amount)} Khata payment from ${custLabel}.`;
+          ? `ಖಾತಾ ಪಾವತಿ ಜಮಾ ಆಗಿದೆ. ${custLabel} ಅವರಿಂದ ${Math.round(tx.amount)} ರೂಪಾಯಿ ಕಡಿಮೆ ಮಾಡಲಾಗಿದೆ. ಉಳಿದ ಬಾಕಿ ${remainingDue} ರೂಪಾಯಿ.`
+          : `Payment recorded. Removed ${formatINR(tx.amount)} credit for ${custLabel}. Remaining due is ${formatINR(remainingDue)}.`;
       speakWithHighlight(confirmMsg, 'khata');
     } else if (tx.mode === 'stock_in') {
       confirmMsg =
