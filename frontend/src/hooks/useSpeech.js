@@ -435,6 +435,16 @@ export function useSpeech(lang) {
   const stopListening = useCallback(async () => {
     if (!isListeningRef.current) return;
 
+    // Give Chrome SpeechRecognition a brief 350ms window after stop() to emit its final result
+    if (recognitionRef.current && !nativeTranscriptReceivedRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
+      await new Promise((resolve) => setTimeout(resolve, 350));
+    }
+
     const capturedChunks = [...pcmChunksRef.current];
     const inputSampleRate = audioCtxRef.current?.sampleRate || 44100;
     const alreadyHandled = nativeTranscriptReceivedRef.current;
@@ -536,7 +546,7 @@ export function useSpeech(lang) {
           const level = Math.min(100, Math.round(rms * 420));
           setMicLevel(level);
 
-          if (rms > 0.02) {
+          if (rms > 0.015) {
             hasSpokenRef.current = true;
             if (silenceTimerRef.current) {
               clearTimeout(silenceTimerRef.current);
@@ -545,7 +555,7 @@ export function useSpeech(lang) {
           } else if (hasSpokenRef.current && !silenceTimerRef.current) {
             silenceTimerRef.current = setTimeout(() => {
               stopListening();
-            }, 950);
+            }, 1200);
           }
         };
 

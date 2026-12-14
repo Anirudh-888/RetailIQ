@@ -75,6 +75,32 @@
 .animate-eq-3 { animation: eqBar 0.65s ease-in-out 0.2s infinite; }
 .animate-eq-4 { animation: eqBar 0.50s ease-in-out 0.15s infinite; }
 
+/* 3D Flip Card utilities for Agent Photo <-> Shopkeeper UPI QR */
+.flip-card-perspective {
+  perspective: 1000px;
+}
+.flip-card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.flip-card-flipped {
+  transform: rotateY(180deg);
+}
+.flip-card-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.flip-card-back {
+  transform: rotateY(180deg);
+}
+
 /* Safe mobile bottom spacing */
 @media (max-width: 1023px) {
   .mobile-bottom-safe {

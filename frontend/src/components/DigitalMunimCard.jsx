@@ -25,6 +25,10 @@ export default function DigitalMunimCard({
   customAvatar,
   onUploadAvatar,
   onResetAvatar,
+  isQrFlipped,
+  onToggleQrFlip,
+  shopUpi,
+  onUpdateShopUpi,
   onTapSpeak,
   onListenToggle,
   onPlayAgain,
@@ -48,7 +52,7 @@ export default function DigitalMunimCard({
   const renderHighlightedSpeech = () => {
     if (!isSpeaking || activeWordCharIndex < 0) {
       return (
-        <p className="text-sm sm:text-[15px] leading-relaxed text-slate-800 font-medium">
+        <p className="text-[13px] sm:text-sm leading-relaxed text-slate-800 font-medium break-words whitespace-normal">
           {speechText}
         </p>
       );
@@ -57,7 +61,7 @@ export default function DigitalMunimCard({
     const activePart = speechText.slice(0, splitAt);
     const remainingPart = speechText.slice(splitAt);
     return (
-      <p className="text-sm sm:text-[15px] leading-relaxed font-medium">
+      <p className="text-[13px] sm:text-sm leading-relaxed font-medium break-words whitespace-normal">
         <span className="text-[#0026FF] font-semibold transition-colors">{activePart}</span>
         <span className="text-slate-600">{remainingPart}</span>
       </p>
@@ -65,28 +69,35 @@ export default function DigitalMunimCard({
   };
 
   return (
-    <div className="bg-[#0A0A0A] text-white rounded-2xl p-4 sm:p-5 flex flex-col justify-between shadow-lg border border-neutral-800 h-full">
-      {/* Top White Speech Bubble */}
-      <div className="relative bg-white rounded-2xl p-4 shadow-md">
+    <div className="bg-[#0A0A0A] text-white rounded-2xl p-4 sm:p-5 flex flex-col justify-between shadow-lg border border-neutral-800 h-full min-w-0 w-full">
+      {/* Top White Speech Bubble — Extended fixed-height 3+ line container so layout never jumps */}
+      <div className="relative bg-white rounded-2xl p-3.5 sm:p-4 shadow-md min-w-0">
         <div className="flex items-center justify-between gap-2 mb-1.5">
-          <div className="flex items-center gap-1.5">
-            <span className={`w-2 h-2 rounded-full ${isSpeaking ? 'bg-[#0026FF] animate-ping' : 'bg-[#0026FF]'}`} />
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                isSpeaking ? 'bg-[#0026FF] animate-ping' : 'bg-[#0026FF]'
+              }`}
+            />
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
               {t('munimSays', lang)}
             </span>
           </div>
-          <span className="text-[10px] font-medium text-slate-400">
+          <span className="text-[10px] font-medium text-slate-400 shrink-0">
             {subT('munimSays', lang)}
           </span>
         </div>
 
-        <div className="min-h-[60px] flex items-center">{renderHighlightedSpeech()}</div>
+        {/* Fixed 3-4 line height box so longer dialogues wrap neatly into 3+ lines without resizing the layout */}
+        <div className="h-[88px] sm:h-[96px] overflow-y-auto pr-1 flex items-start">
+          {renderHighlightedSpeech()}
+        </div>
 
         {/* Speech bubble pointer */}
         <div className="w-4 h-4 bg-white rotate-45 absolute -bottom-2 left-1/2 -translate-x-1/2" />
       </div>
 
-      {/* Middle Real Digital Munim Portrait with Talking Animation & Upload Control */}
+      {/* Middle 3D Flip Card: Agent Portrait <-> Shopkeeper UPI QR Code */}
       <div className="py-2 flex items-center justify-center">
         <MunimAvatar
           lang={lang}
@@ -96,18 +107,22 @@ export default function DigitalMunimCard({
           customAvatar={customAvatar}
           onUploadAvatar={onUploadAvatar}
           onResetAvatar={onResetAvatar}
+          isQrFlipped={isQrFlipped}
+          onToggleQrFlip={onToggleQrFlip}
+          shopUpi={shopUpi}
+          onUpdateShopUpi={onUpdateShopUpi}
         />
       </div>
 
       {/* Bottom Voice & Quick-Action Controls */}
-      <div className="space-y-3">
+      <div className="space-y-2.5 min-w-0">
         {/* Primary Mic + Listen/Stop Row */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={onTapSpeak}
             disabled={isProcessingSpeech}
-            className={`flex-1 min-h-[46px] px-4 py-2.5 rounded-full font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] ${
+            className={`flex-1 min-w-0 min-h-[46px] px-3.5 py-2.5 rounded-full font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] ${
               isListening
                 ? 'bg-[#DC2626] text-white shadow-lg shadow-red-600/30'
                 : isProcessingSpeech
@@ -118,17 +133,17 @@ export default function DigitalMunimCard({
             {isProcessingSpeech ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin text-blue-400 shrink-0" />
-                <span>{t('processingSpeech', lang)}</span>
+                <span className="truncate">{t('processingSpeech', lang)}</span>
               </>
             ) : isListening ? (
               <>
                 <MicOff className="w-4 h-4 shrink-0" />
-                <span>{t('listeningNow', lang)}</span>
+                <span className="truncate">{t('listeningNow', lang)}</span>
               </>
             ) : (
               <>
                 <Mic className="w-4 h-4 text-[#0026FF] shrink-0" />
-                <span>{t('tapAndSpeak', lang)}</span>
+                <span className="truncate">{t('tapAndSpeak', lang)}</span>
               </>
             )}
           </button>
@@ -136,7 +151,7 @@ export default function DigitalMunimCard({
           <button
             type="button"
             onClick={onListenToggle}
-            className={`min-h-[46px] px-4 py-2.5 rounded-full font-semibold text-sm flex items-center justify-center gap-1.5 border transition-colors ${
+            className={`shrink-0 min-h-[46px] px-4 py-2.5 rounded-full font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 border transition-colors ${
               isSpeaking
                 ? 'bg-[#0026FF] border-[#0026FF] text-white'
                 : 'bg-neutral-900 border-neutral-700 text-white hover:border-neutral-500'
@@ -163,7 +178,7 @@ export default function DigitalMunimCard({
           </button>
         </div>
 
-        {/* Live Microphone Volume Bar when active */}
+        {/* Live Microphone Volume Bar (reserved height slot when listening) */}
         {isListening && (
           <div className="w-full h-1.5 rounded-full bg-neutral-800 overflow-hidden">
             <div
@@ -178,43 +193,43 @@ export default function DigitalMunimCard({
           <button
             type="button"
             onClick={onSampleSale}
-            className="min-h-[44px] px-3 py-2 rounded-xl bg-neutral-900/90 border border-neutral-800 hover:border-neutral-600 text-left transition-colors"
+            className="min-h-[44px] px-3 py-2 rounded-xl bg-neutral-900/90 border border-neutral-800 hover:border-neutral-600 text-left transition-colors min-w-0"
           >
-            <div className="text-xs font-semibold text-white leading-tight">{t('sampleSale', lang)}</div>
-            <div className="text-[10px] text-neutral-400 leading-tight mt-0.5">{subT('sampleSale', lang)}</div>
+            <div className="text-xs font-semibold text-white leading-tight truncate">{t('sampleSale', lang)}</div>
+            <div className="text-[10px] text-neutral-400 leading-tight mt-0.5 truncate">{subT('sampleSale', lang)}</div>
           </button>
 
           <button
             type="button"
             onClick={onSampleKhata}
-            className="min-h-[44px] px-3 py-2 rounded-xl bg-neutral-900/90 border border-neutral-800 hover:border-neutral-600 text-left transition-colors"
+            className="min-h-[44px] px-3 py-2 rounded-xl bg-neutral-900/90 border border-neutral-800 hover:border-neutral-600 text-left transition-colors min-w-0"
           >
-            <div className="text-xs font-semibold text-white leading-tight">{t('sampleKhataCredit', lang)}</div>
-            <div className="text-[10px] text-neutral-400 leading-tight mt-0.5">{subT('sampleKhataCredit', lang)}</div>
+            <div className="text-xs font-semibold text-white leading-tight truncate">{t('sampleKhataCredit', lang)}</div>
+            <div className="text-[10px] text-neutral-400 leading-tight mt-0.5 truncate">{subT('sampleKhataCredit', lang)}</div>
           </button>
 
           <button
             type="button"
             onClick={onLowStockQuery}
-            className="min-h-[44px] px-3 py-2 rounded-xl bg-neutral-900/90 border border-neutral-800 hover:border-neutral-600 text-left transition-colors"
+            className="min-h-[44px] px-3 py-2 rounded-xl bg-neutral-900/90 border border-neutral-800 hover:border-neutral-600 text-left transition-colors min-w-0"
           >
-            <div className="text-xs font-semibold text-white leading-tight">{t('lowStockQuery', lang)}</div>
-            <div className="text-[10px] text-neutral-400 leading-tight mt-0.5">{subT('lowStockQuery', lang)}</div>
+            <div className="text-xs font-semibold text-white leading-tight truncate">{t('lowStockQuery', lang)}</div>
+            <div className="text-[10px] text-neutral-400 leading-tight mt-0.5 truncate">{subT('lowStockQuery', lang)}</div>
           </button>
 
           <button
             type="button"
             onClick={onDayDebrief}
-            className="min-h-[44px] px-3 py-2 rounded-xl bg-neutral-900/90 border border-neutral-800 hover:border-neutral-600 text-left transition-colors"
+            className="min-h-[44px] px-3 py-2 rounded-xl bg-neutral-900/90 border border-neutral-800 hover:border-neutral-600 text-left transition-colors min-w-0"
           >
-            <div className="text-xs font-semibold text-white leading-tight">{t('endOfDayDebrief', lang)}</div>
-            <div className="text-[10px] text-neutral-400 leading-tight mt-0.5">{subT('endOfDayDebrief', lang)}</div>
+            <div className="text-xs font-semibold text-white leading-tight truncate">{t('endOfDayDebrief', lang)}</div>
+            <div className="text-[10px] text-neutral-400 leading-tight mt-0.5 truncate">{subT('endOfDayDebrief', lang)}</div>
           </button>
         </div>
 
         {/* Quick-type Voice Question / Command Input */}
-        <form onSubmit={handleSubmitCommand} className="flex items-center gap-1.5">
-          <div className="relative flex-1">
+        <form onSubmit={handleSubmitCommand} className="flex items-center gap-1.5 min-w-0">
+          <div className="relative flex-1 min-w-0">
             <Sparkles className="w-3.5 h-3.5 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -226,7 +241,7 @@ export default function DigitalMunimCard({
           </div>
           <button
             type="submit"
-            className="min-h-[40px] px-3 rounded-xl bg-neutral-800 hover:bg-[#0026FF] text-white text-xs font-semibold transition-colors flex items-center gap-1"
+            className="shrink-0 min-h-[40px] px-3 rounded-xl bg-neutral-800 hover:bg-[#0026FF] text-white text-xs font-semibold transition-colors flex items-center gap-1"
             aria-label={t('sendCommand', lang)}
           >
             <Send className="w-3.5 h-3.5" />
@@ -247,8 +262,8 @@ export default function DigitalMunimCard({
         </div>
 
         {/* Bottom Spoken Script Bar */}
-        <div className="pt-2.5 border-t border-neutral-800 flex items-center justify-between gap-2">
-          <div className="min-w-0 flex-1">
+        <div className="pt-2.5 border-t border-neutral-800 flex items-center justify-between gap-2 min-w-0 overflow-hidden">
+          <div className="min-w-0 flex-1 overflow-hidden">
             <span className="text-[10px] uppercase tracking-wider text-neutral-500 block">
               {t('spokenScript', lang)}
             </span>

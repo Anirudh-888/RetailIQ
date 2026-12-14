@@ -20,6 +20,7 @@ import {
 import { useSpeech } from './hooks/useSpeech';
 
 const AVATAR_STORAGE_KEY = 'retailiq_custom_avatar_v1';
+const SHOP_UPI_STORAGE_KEY = 'retailiq_shop_upi_v1';
 
 export default function App() {
   const [lang, setLang] = useState(() => {
@@ -30,6 +31,15 @@ export default function App() {
   const [learnedAliases, setLearnedAliases] = useState(() => loadLearnedAliases());
   const [customAvatar, setCustomAvatar] = useState(() => {
     return localStorage.getItem(AVATAR_STORAGE_KEY) || '';
+  });
+  const [isQrFlipped, setIsQrFlipped] = useState(false);
+  const [shopUpi, setShopUpi] = useState(() => {
+    try {
+      const raw = localStorage.getItem(SHOP_UPI_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : { shopName: 'RetailIQ Kirana', upiId: 'retailiq.shop@okaxis' };
+    } catch {
+      return { shopName: 'RetailIQ Kirana', upiId: 'retailiq.shop@okaxis' };
+    }
   });
   const [highlightedCard, setHighlightedCard] = useState(null);
   const [speechOverride, setSpeechOverride] = useState(null);
@@ -122,8 +132,19 @@ export default function App() {
     showToast(lang === 'kn' ? 'ಮೂಲ ಫೋಟೋ ಮರುಸ್ಥಾಪಿಸಲಾಗಿದೆ' : 'Restored default Munim photo');
   };
 
-  const handleSaveEntry = (tx) => {
-    const nextState = applyTransaction(shopState, tx);
+  const handleUpdateShopUpi = (nextUpi) => {
+    setShopUpi(nextUpi);
+    try {
+      localStorage.setItem(SHOP_UPI_STORAGE_KEY, JSON.stringify(nextUpi));
+    } catch {
+      // ignore
+    }
+    showToast(lang === 'kn' ? 'ಯುಪಿಐ QR ವಿವರ ಉಳಿಸಲಾಗಿದೆ' : 'Shopkeeper UPI QR updated!');
+  };
+
+  const handleSaveEntry = (tx, baseStateOverride = null) => {
+    const sourceState = baseStateOverride || shopState;
+    const nextState = applyTransaction(sourceState, tx);
     setShopState(nextState);
 
     const nextMetrics = computeDashboardMetrics(nextState);
@@ -194,9 +215,134 @@ export default function App() {
     speakWithHighlight(scripts.debrief, 'profit');
   };
 
+  const buildNewCustomerRecord = (cust) => ({
+    id: `cust-${Date.now()}`,
+    name: cust.name,
+    nameKn: cust.nameKn || cust.name,
+    phone: cust.phone || 'Not added',
+    upiId: cust.upiId || '',
+    due: Number(cust.due || 0),
+    lastPaidDaysAgo: Number(cust.due || 0) > 0 ? 1 : 0,
+    history:
+      Number(cust.due || 0) > 0
+        ? [
+            {
+              id: `ch-${Date.now()}`,
+              type: 'credit',
+              amount: Number(cust.due),
+              labelEn: 'Opening balance',
+              labelKn: 'ಆರಂಭಿಕ ಬಾಕಿ',
+              dateLabel: 'Today',
+            },
+          ]
+        : [],
+  });
+
   const processNaturalCommand = (transcript) => {
     const parsed = processMunimInput(transcript, shopState, metrics, lang, learnedAliases);
     if (!parsed) return;
+
+    if (parsed.kind === 'show_qr') {
+      setActiveTab('notebook');
+      setIsQrFlipped(true);
+      const msg =
+        lang === 'kn'
+          ? 'ಇಲ್ಲಿ ನಿಮ್ಮ ಅಂಗಡಿಯ ಯುಪಿಐ QR ಕೋಡ್ ಇದೆ. ಗ್ರಾಹಕರು ಇದನ್ನು ಸ್ಕ್ಯಾನ್ ಮಾಡಿ ಪಾವತಿಸಬಹುದು.'
+          : `Here is your shop UPI QR code for ${shopUpi.upiId}. Customers can scan and pay directly.`;
+      speakWithHighlight(msg, null);
+      return;
+    }
+
+    if (parsed.kind === 'navigate') {
+      setActiveTab(parsed.tab);
+      const tabNames = {
+        notebook: { en: 'Notebook', kn: 'ನೋಟ್‌ಬುಕ್' },
+        khata: { en: 'Khata book', kn: 'ಖಾತಾ ಪುಸ್ತಕ' },
+        stock: { en: 'Stock', kn: 'ಸ್ಟಾಕ್' },
+        summary: { en: 'Day summary', kn: 'ದಿನದ ಸಾರಾಂಶ' },
+      };
+      const label = tabNames[parsed.tab][lang];
+      const msg = lang === 'kn' ? `${label} ತೆರೆಯಲಾಗಿದೆ.` : `Opened ${label}.`;
+      speakWithHighlight(msg, parsed.tab === 'khata' ? 'khata' : parsed.tab === 'stock' ? 'stock' : null);
+      return;
+    }
+
+    if (parsed.kind === 'set_lang') {
+      const nextL = parsed.targetLang;
+      setLang(nextL);
+      const msg =
+        nextL === 'kn'
+          ? 'ಸರಿ, ಇನ್ನು ಮುಂದೆ ಕನ್ನಡದಲ್ಲಿ ಮಾತನಾಡುತ್ತೇನೆ.'
+          : 'Okay, switched to English.';
+      setSpeechOverride(msg);
+      speak(msg, nextL);
+      return;
+    }
+
+    if (parsed.kind === 'reset_demo') {
+      handleResetDemo();
+      return;
+    }
+
+    if (parsed.kind === 'create_customer') {
+      const newCust = buildNewCustomerRecord(parsed);
+      const nextState = {
+        ...shopState,
+        customers: [newCust, ...shopState.customers],
+      };
+      setShopState(nextState);
+      const msg =
+        lang === 'kn'
+          ? `ದಾಖಲಿಸಲಾಗಿದೆ. ${newCust.name} ಅವರನ್ನು ಖಾತಾ ಪುಸ್ತಕಕ್ಕೆ ಸೇರಿಸಲಾಗಿದೆ${
+              newCust.due > 0 ? ` (${Math.round(newCust.due)} ರೂಪಾಯಿ ಬಾಕಿ)` : ''
+            }.`
+          : `Customer ${newCust.name} has been created and added to your Khata book${
+              newCust.due > 0 ? ` with ${formatINR(newCust.due)} due` : ''
+            }.`;
+      speakWithHighlight(msg, 'khata');
+      showToast(msg);
+      return;
+    }
+
+    if (parsed.kind === 'create_product') {
+      const newItem = {
+        id: `item-${Date.now()}`,
+        nameEn: parsed.name,
+        nameKn: parsed.name,
+        unitEn: parsed.unitEn,
+        unitKn: parsed.unitKn,
+        buyPrice: parsed.buyPrice,
+        sellPrice: parsed.sellPrice,
+        qty: parsed.qty,
+        target: Math.max(15, parsed.qty * 2),
+        featured: false,
+        aliases: [parsed.name.toLowerCase()],
+      };
+      setShopState((prev) => ({
+        ...prev,
+        stock: [newItem, ...prev.stock],
+      }));
+      const msg =
+        lang === 'kn'
+          ? `ಹೊಸ ಸ್ಟಾಕ್ ಸೇರಿಸಲಾಗಿದೆ. ${newItem.nameEn} (${newItem.qty} ${newItem.unitKn}, ಬೆಲೆ ${newItem.sellPrice} ರೂಪಾಯಿ).`
+          : `Added ${newItem.nameEn} to stock (${newItem.qty} ${newItem.unitEn} at ₹${newItem.sellPrice}).`;
+      speakWithHighlight(msg, 'stock');
+      showToast(msg);
+      return;
+    }
+
+    if (parsed.kind === 'update_product') {
+      handleUpdateStockItem(parsed.item.id, parsed.updates);
+      const itemName = lang === 'kn' ? parsed.item.nameKn : parsed.item.nameEn;
+      const msg =
+        lang === 'kn'
+          ? `${itemName} ವಿವರಗಳನ್ನು ${parsed.value} ಕ್ಕೆ ಬದಲಾಯಿಸಲಾಗಿದೆ.`
+          : `Updated ${itemName} ${parsed.field === 'qty' ? 'stock' : 'price'} to ${
+              parsed.field === 'qty' ? parsed.value : formatINR(parsed.value)
+            }.`;
+      speakWithHighlight(msg, 'stock');
+      return;
+    }
 
     if (parsed.kind === 'learn') {
       setLearnedAliases((prev) => ({
@@ -223,14 +369,23 @@ export default function App() {
     }
 
     if (parsed.kind === 'transaction') {
-      handleSaveEntry(parsed.tx);
+      if (parsed.newCustomerName) {
+        const newCust = buildNewCustomerRecord({ name: parsed.newCustomerName, due: 0 });
+        const stateWithCust = {
+          ...shopState,
+          customers: [newCust, ...shopState.customers],
+        };
+        handleSaveEntry({ ...parsed.tx, customerId: newCust.id }, stateWithCust);
+      } else {
+        handleSaveEntry(parsed.tx);
+      }
       return;
     }
 
     const fallbackMsg =
       lang === 'kn'
-        ? `"${transcript}" ಅರ್ಥವಾಗಲಿಲ್ಲ. "ಟೊಮೇಟೊ ಎಷ್ಟಿದೆ?", "ಚಂದ್ರಕಲಾ ಬಾಕಿ ಎಷ್ಟು?", ಅಥವಾ "2 ಕೆಜಿ ಈರುಳ್ಳಿ ನಗದು" ಎಂದು ಕೇಳಿ.`
-        : `Heard "${transcript}". Try asking "How much Tomato left?", "Chandrakala due?", or say "2 kg onion cash".`;
+        ? `"${transcript}" ಅರ್ಥವಾಗಲಿಲ್ಲ. "ಅನಿರುದ್ಧ್ ಗ್ರಾಹಕ ಸೇರಿಸು", "ಟೊಮೇಟೊ ಎಷ್ಟಿದೆ?", ಅಥವಾ "2 ಕೆಜಿ ಈರುಳ್ಳಿ ನಗದು" ಎಂದು ಕೇಳಿ.`
+        : `Heard "${transcript}". Try saying "Create customer Anirudh", "Anirudh khata 150", "Tomato stock?", or "2 kg onion cash".`;
     speakWithHighlight(fallbackMsg, null);
   };
 
@@ -240,7 +395,10 @@ export default function App() {
       return;
     }
     startListening(
-      (transcript) => processNaturalCommand(transcript),
+      (transcript) => {
+        showToast(lang === 'kn' ? `ಕೇಳಿಸಿದ್ದು: "${transcript}"` : `Heard: "${transcript}"`);
+        processNaturalCommand(transcript);
+      },
       (errCode) => {
         let msg = '';
         if (errCode === 'permission-denied') {
@@ -349,6 +507,10 @@ export default function App() {
               customAvatar,
               onUploadAvatar: handleUploadAvatar,
               onResetAvatar: handleResetAvatar,
+              isQrFlipped,
+              onToggleQrFlip: () => setIsQrFlipped((v) => !v),
+              shopUpi,
+              onUpdateShopUpi: handleUpdateShopUpi,
               onTapSpeak: handleTapSpeak,
               onListenToggle: handleListenToggle,
               onPlayAgain: () => speakWithHighlight(speechText, highlightedCard),

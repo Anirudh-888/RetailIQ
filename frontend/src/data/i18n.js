@@ -40,6 +40,12 @@ export const TRANSLATIONS = {
   speakingKannada: { en: 'Munim is speaking...', kn: 'ಮುನೀಮ್ ಮಾತನಾಡುತ್ತಿದ್ದಾರೆ...' },
   changePhoto: { en: 'Upload photo', kn: 'ಫೋಟೋ ಬದಲಿಸಿ' },
   resetPhoto: { en: 'Default photo', kn: 'ಮೂಲ ಫೋಟೋ' },
+  qrBadge: { en: 'UPI QR', kn: 'ಯುಪಿಐ QR' },
+  tapForQr: { en: 'Tap photo for UPI QR', kn: 'QR ಗಾಗಿ ಫೋಟೋ ಒತ್ತಿ' },
+  scanToPayUpi: { en: 'Scan to pay via UPI', kn: 'UPI ಮೂಲಕ ಪಾವತಿಸಿ' },
+  tapToFlipBack: { en: 'Tap card to show Munim', kn: 'ಮುನೀಮ್ ಫೋಟೋಗೆ ಒತ್ತಿ' },
+  shopNamePlaceholder: { en: 'Shop name', kn: 'ಅಂಗಡಿ ಹೆಸರು' },
+  optionalQrAmount: { en: 'Optional ₹ amount', kn: 'ಐಚ್ಛಿಕ ₹ ಮೊತ್ತ' },
   listen: { en: 'Listen', kn: 'ಕೇಳಿ' },
   stop: { en: 'Stop', kn: 'ನಿಲ್ಲಿಸಿ' },
   sampleSale: { en: 'Sample sale', kn: 'ಮಾದರಿ ಮಾರಾಟ' },
@@ -50,8 +56,8 @@ export const TRANSLATIONS = {
   spokenScript: { en: 'Spoken script', kn: 'ಹೇಳಿದ ಮಾತು' },
   playAgain: { en: 'Play again', kn: 'ಮತ್ತೆ ಕೇಳಿ' },
   typeVoiceFallbackPlaceholder: {
-    en: 'Ask a question or enter sale (e.g. "Chandrakala due?", "2 kg onion cash")',
-    kn: 'ಪ್ರಶ್ನೆ ಕೇಳಿ ಅಥವಾ ಮಾರಾಟ ಹೇಳಿ (ಉದಾ: "ಚಂದ್ರಕಲಾ ಬಾಕಿ ಎಷ್ಟು?", "2 kg onion cash")',
+    en: 'Say or type: "Create customer Anirudh", "Anirudh khata 150", "2 kg onion cash"',
+    kn: 'ಹೇಳಿ ಅಥವಾ ಬರೆಯಿರಿ: "ಅನಿರುದ್ಧ್ ಗ್ರಾಹಕ ಸೇರಿಸು", "ಚಂದ್ರಕಲಾ ಬಾಕಿ ಎಷ್ಟು?", "2 kg onion cash"',
   },
   sendCommand: { en: 'Ask Munim', kn: 'ಕೇಳಿ' },
 

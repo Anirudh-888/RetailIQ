@@ -11,19 +11,20 @@ function ExplainButton({ lang, onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className="mt-3 w-full min-h-[42px] px-3 py-2 rounded-xl border border-[#E2E8F0] hover:border-[#0026FF] hover:bg-[#0026FF]/5 text-xs font-bold text-[#0026FF] flex items-center justify-center gap-1.5 transition-colors"
+      className="mt-3 w-full min-h-[42px] px-3 py-2 rounded-xl border border-[#E2E8F0] hover:border-[#0026FF] hover:bg-[#0026FF]/5 text-xs font-bold text-[#0026FF] flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
     >
       <Volume2 className="w-4 h-4 shrink-0" />
       <span>{t('explainThis', lang)}</span>
-      <span className="text-slate-400 font-medium">· {subT('explainThis', lang)}</span>
+      <span className="text-slate-400 font-medium truncate">· {subT('explainThis', lang)}</span>
     </button>
   );
 }
 
+// Positioned cleanly above top-right border so showing/hiding it NEVER changes card width or height
 function ExplainingBadge({ lang, visible }) {
   if (!visible) return null;
   return (
-    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#0026FF] text-white">
+    <span className="absolute -top-2.5 right-3 z-10 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#0026FF] text-white shadow-sm whitespace-nowrap">
       <Sparkles className="w-3 h-3" />
       {t('munimExplaining', lang)}
     </span>
@@ -62,20 +63,24 @@ export default function NotebookTab({
     return t(map[mode] || 'modeCashSale', lang);
   };
 
+  // Recently added zero-due customers (so voice-created customers like "Anirudh" show visibly right away)
+  const recentZeroDueCustomer = state.customers.find(
+    (c) => c.due === 0 && c.id.startsWith('cust-') && c.id.length > 8
+  );
+
   const SalesCard = (
     <div
-      className={`bg-white rounded-2xl p-4 sm:p-5 transition-all ${
+      className={`relative bg-white rounded-2xl p-4 sm:p-5 transition-colors min-w-0 ${
         highlightedCard === 'sales'
           ? 'border-2 border-[#0026FF] ring-4 ring-[#0026FF]/10'
           : 'border border-[#E2E8F0]'
       }`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h3 className="text-sm font-bold text-slate-900">{t('todaysSales', lang)}</h3>
-          <p className="text-[11px] text-slate-400">{subT('todaysSales', lang)}</p>
-        </div>
-        <ExplainingBadge lang={lang} visible={highlightedCard === 'sales'} />
+      <ExplainingBadge lang={lang} visible={highlightedCard === 'sales'} />
+
+      <div>
+        <h3 className="text-sm font-bold text-slate-900 truncate">{t('todaysSales', lang)}</h3>
+        <p className="text-[11px] text-slate-400 truncate">{subT('todaysSales', lang)}</p>
       </div>
 
       <div className="text-3xl font-extrabold text-slate-900 mt-2.5 tracking-tight">
@@ -85,11 +90,11 @@ export default function NotebookTab({
       {/* Cash & UPI Horizontal Progress Bars */}
       <div className="mt-4 space-y-2.5">
         <div>
-          <div className="flex items-center justify-between text-xs mb-1">
-            <span className="font-semibold text-slate-700">
+          <div className="flex items-center justify-between text-xs mb-1 gap-2">
+            <span className="font-semibold text-slate-700 truncate">
               {t('cash', lang)} <span className="text-slate-400 font-normal">· {subT('cash', lang)}</span>
             </span>
-            <span className="font-bold text-slate-900">{formatINR(metrics.cashSales)}</span>
+            <span className="font-bold text-slate-900 shrink-0">{formatINR(metrics.cashSales)}</span>
           </div>
           <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
             <div
@@ -100,11 +105,11 @@ export default function NotebookTab({
         </div>
 
         <div>
-          <div className="flex items-center justify-between text-xs mb-1">
-            <span className="font-semibold text-slate-700">
+          <div className="flex items-center justify-between text-xs mb-1 gap-2">
+            <span className="font-semibold text-slate-700 truncate">
               {t('upi', lang)} <span className="text-slate-400 font-normal">· {subT('upi', lang)}</span>
             </span>
-            <span className="font-bold text-slate-900">{formatINR(metrics.upiSales)}</span>
+            <span className="font-bold text-slate-900 shrink-0">{formatINR(metrics.upiSales)}</span>
           </div>
           <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
             <div
@@ -121,42 +126,55 @@ export default function NotebookTab({
 
   const KhataCard = (
     <div
-      className={`bg-white rounded-2xl p-4 sm:p-5 transition-all ${
+      className={`relative bg-white rounded-2xl p-4 sm:p-5 transition-colors min-w-0 ${
         highlightedCard === 'khata'
           ? 'border-2 border-[#0026FF] ring-4 ring-[#0026FF]/10'
           : 'border border-[#E2E8F0]'
       }`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h3 className="text-sm font-bold text-slate-900">{t('khataDue', lang)}</h3>
-          <p className="text-[11px] text-slate-400">{subT('khataDue', lang)}</p>
-        </div>
-        <ExplainingBadge lang={lang} visible={highlightedCard === 'khata'} />
+      <ExplainingBadge lang={lang} visible={highlightedCard === 'khata'} />
+
+      <div>
+        <h3 className="text-sm font-bold text-slate-900 truncate">{t('khataDue', lang)}</h3>
+        <p className="text-[11px] text-slate-400 truncate">{subT('khataDue', lang)}</p>
       </div>
 
-      <div className="flex items-baseline justify-between mt-2.5">
+      <div className="flex items-baseline justify-between gap-2 mt-2.5">
         <span className="text-3xl font-extrabold text-[#D97706] tracking-tight">
           {formatINR(metrics.totalKhataDue)}
         </span>
         <button
           type="button"
           onClick={onGoKhata}
-          className="text-xs font-bold text-[#0026FF] hover:underline"
+          className="text-xs font-bold text-[#0026FF] hover:underline shrink-0 whitespace-nowrap"
         >
           {t('allKhata', lang)}
         </button>
       </div>
 
+      {/* Show newly added zero-due customer banner if one was just created via voice */}
+      {recentZeroDueCustomer && (
+        <button
+          type="button"
+          onClick={onGoKhata}
+          className="mt-2.5 w-full px-2.5 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-left flex items-center justify-between gap-2 text-[11px]"
+        >
+          <span className="font-bold text-[#0026FF] truncate">
+            + {recentZeroDueCustomer.name} ({t('settled', lang)})
+          </span>
+          <span className="font-bold text-slate-700 shrink-0">₹0</span>
+        </button>
+      )}
+
       {/* Top 4 Overdue Customers */}
-      <div className="mt-3.5 divide-y divide-slate-100">
+      <div className="mt-3 divide-y divide-slate-100">
         {metrics.topOverdueCustomers.map((c) => (
           <div key={c.id} className="py-2 flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="text-xs font-bold text-slate-900 truncate">
                 {lang === 'kn' ? c.nameKn : c.name}
               </div>
-              <div className="text-[11px] text-slate-400 font-medium">{c.phone}</div>
+              <div className="text-[11px] text-slate-400 font-medium truncate">{c.phone}</div>
             </div>
             <div className="text-xs font-extrabold text-[#DC2626] shrink-0">
               {formatINR(c.due)}
@@ -171,28 +189,27 @@ export default function NotebookTab({
 
   const LowStockCard = (
     <div
-      className={`bg-white rounded-2xl p-4 sm:p-5 transition-all ${
+      className={`relative bg-white rounded-2xl p-4 sm:p-5 transition-colors min-w-0 ${
         highlightedCard === 'stock'
           ? 'border-2 border-[#0026FF] ring-4 ring-[#0026FF]/10'
           : 'border border-[#E2E8F0]'
       }`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h3 className="text-sm font-bold text-slate-900">{t('lowStockRestock', lang)}</h3>
-          <p className="text-[11px] text-slate-400">{subT('lowStockRestock', lang)}</p>
-        </div>
-        <ExplainingBadge lang={lang} visible={highlightedCard === 'stock'} />
+      <ExplainingBadge lang={lang} visible={highlightedCard === 'stock'} />
+
+      <div>
+        <h3 className="text-sm font-bold text-slate-900 truncate">{t('lowStockRestock', lang)}</h3>
+        <p className="text-[11px] text-slate-400 truncate">{subT('lowStockRestock', lang)}</p>
       </div>
 
-      <div className="flex items-baseline justify-between mt-2.5">
+      <div className="flex items-baseline justify-between gap-2 mt-2.5">
         <span className="text-3xl font-extrabold text-[#DC2626] tracking-tight">
           {metrics.lowStockCount}
         </span>
         <button
           type="button"
           onClick={onGoStock}
-          className="text-xs font-bold text-[#0026FF] hover:underline"
+          className="text-xs font-bold text-[#0026FF] hover:underline shrink-0 whitespace-nowrap"
         >
           {t('allStock', lang)}
         </button>
@@ -203,15 +220,15 @@ export default function NotebookTab({
           const isUrgent = item.status === 'urgent';
           return (
             <div key={item.id} className="py-2 flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-800 truncate">
+              <span className="text-xs font-semibold text-slate-800 truncate min-w-0">
                 {lang === 'kn' ? item.nameKn : item.nameEn}
               </span>
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="text-xs font-bold text-slate-700">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="text-xs font-bold text-slate-700 whitespace-nowrap">
                   {item.qty} {lang === 'kn' ? item.unitKn : item.unitEn}
                 </span>
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${
                     isUrgent
                       ? 'bg-red-50 text-[#DC2626] border border-red-200'
                       : 'bg-amber-50 text-[#D97706] border border-amber-200'
@@ -231,35 +248,34 @@ export default function NotebookTab({
 
   const ProfitCard = (
     <div
-      className={`bg-white rounded-2xl p-4 sm:p-5 transition-all ${
+      className={`relative bg-white rounded-2xl p-4 sm:p-5 transition-colors min-w-0 ${
         highlightedCard === 'profit'
           ? 'border-2 border-[#0026FF] ring-4 ring-[#0026FF]/10'
           : 'border border-[#E2E8F0]'
       }`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h3 className="text-sm font-bold text-slate-900">{t('profitAndMargin', lang)}</h3>
-          <p className="text-[11px] text-slate-400">{subT('profitAndMargin', lang)}</p>
-        </div>
-        <ExplainingBadge lang={lang} visible={highlightedCard === 'profit'} />
+      <ExplainingBadge lang={lang} visible={highlightedCard === 'profit'} />
+
+      <div>
+        <h3 className="text-sm font-bold text-slate-900 truncate">{t('profitAndMargin', lang)}</h3>
+        <p className="text-[11px] text-slate-400 truncate">{subT('profitAndMargin', lang)}</p>
       </div>
 
       <div className="flex items-center justify-between gap-2 mt-2.5">
         <span className="text-3xl font-extrabold text-[#16A34A] tracking-tight">
           {formatINR(metrics.todayProfit)}
         </span>
-        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-[#16A34A] border border-emerald-200">
+        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-[#16A34A] border border-emerald-200 whitespace-nowrap shrink-0">
           {metrics.marginPct}% · {t('good', lang)}
         </span>
       </div>
 
       <div className="mt-4">
-        <div className="flex items-center justify-between text-xs mb-1">
-          <span className="font-semibold text-slate-700">
+        <div className="flex items-center justify-between text-xs mb-1 gap-2">
+          <span className="font-semibold text-slate-700 truncate">
             {t('margin', lang)} <span className="text-slate-400 font-normal">· {subT('margin', lang)}</span>
           </span>
-          <span className="font-bold text-[#16A34A]">{metrics.marginPct}%</span>
+          <span className="font-bold text-[#16A34A] shrink-0">{metrics.marginPct}%</span>
         </div>
         <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
           <div
@@ -280,16 +296,16 @@ export default function NotebookTab({
 
   return (
     <div className="space-y-6">
-      {/* Above the Fold: Desktop 3-col (28% / 40% / 32%), Mobile Digital Munim first then KPIs */}
-      <div className="grid grid-cols-1 lg:grid-cols-[28fr_40fr_32fr] gap-5 items-stretch">
+      {/* Fixed-ratio 3-col grid on Desktop (minmax(0, ...) guarantees no text or badge ever changes column width) */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,28fr)_minmax(0,40fr)_minmax(0,32fr)] gap-5 items-stretch">
         {/* Left Column on Desktop (Order 2 on Mobile) */}
-        <div className="order-2 lg:order-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
+        <div className="order-2 lg:order-1 min-w-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
           {SalesCard}
           {KhataCard}
         </div>
 
         {/* Center Column on Desktop (Order 1 on Mobile for immediate tap-to-speak) */}
-        <div className="order-1 lg:order-2">
+        <div className="order-1 lg:order-2 min-w-0">
           <DigitalMunimCard
             lang={lang}
             speechText={speechProps.speechText}
@@ -302,6 +318,10 @@ export default function NotebookTab({
             customAvatar={speechProps.customAvatar}
             onUploadAvatar={speechProps.onUploadAvatar}
             onResetAvatar={speechProps.onResetAvatar}
+            isQrFlipped={speechProps.isQrFlipped}
+            onToggleQrFlip={speechProps.onToggleQrFlip}
+            shopUpi={speechProps.shopUpi}
+            onUpdateShopUpi={speechProps.onUpdateShopUpi}
             onTapSpeak={speechProps.onTapSpeak}
             onListenToggle={speechProps.onListenToggle}
             onPlayAgain={speechProps.onPlayAgain}
@@ -315,7 +335,7 @@ export default function NotebookTab({
         </div>
 
         {/* Right Column on Desktop (Order 3 on Mobile) */}
-        <div className="order-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
+        <div className="order-3 min-w-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
           {LowStockCard}
           {ProfitCard}
         </div>
